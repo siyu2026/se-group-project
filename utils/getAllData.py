@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 import jieba
 
 from utils.getPublicData import getSqlData, safe_float, safe_int
+from utils.department_norm import normalize_department
 
 # cases 表业务字段顺序，与 app.py 中的 TEMPLATE_COLUMNS 保持一致（不含自增 id）
 CASE_COLUMNS = (
@@ -32,6 +33,16 @@ def getAllCasesData():
     department, detailUrl, height, weight, illDuration, allergy)
     """
     return getSqlData('SELECT {} FROM cases ORDER BY id ASC'.format(CASE_COLUMNS))
+
+
+def getAllCasesWithDeptCanonical():
+    """在原始字段末尾追加「标准科室」，供病例明细按一级科室搜索。
+
+    返回元组在 getAllCasesData 的基础上多一个元素（索引 14），
+    这样前端搜索“骨科”能同时命中 骨科/脊柱外科/创伤骨科 等所有写法。
+    """
+    rows = getAllCasesData()
+    return [tuple(row) + (normalize_department(row[8])[0],) for row in rows]
 
 
 def getPieData():
@@ -97,12 +108,12 @@ def getFoundData():
     )
     max_type, max_num = (top_type[0][0], int(top_type[0][1])) if top_type else ('暂无数据', 0)
 
-    top_dep = getSqlData(
-        'SELECT department, COUNT(*) AS num FROM cases '
-        'WHERE department IS NOT NULL AND department <> "" '
-        'GROUP BY department ORDER BY num DESC LIMIT 1'
-    )
-    max_dep = top_dep[0][0] if top_dep else '暂无数据'
+    # 科室统计走同一套归一化规则（骨科/脊柱外科/创伤骨科 等合并为“骨科”），
+    # 保证 KPI 的“最忙科室”与科室分布图口径一致。
+    dept_counter = Counter()
+    for (dept,) in getSqlData('SELECT department FROM cases WHERE department IS NOT NULL AND department <> ""'):
+        dept_counter[normalize_department(dept)[0]] += 1
+    max_dep = dept_counter.most_common(1)[0][0] if dept_counter else '暂无数据'
 
     top_hos = getSqlData(
         'SELECT docHospital, COUNT(*) AS num FROM cases '
@@ -155,16 +166,37 @@ def getGenderData():
 
 
 def getCircleData():
-    """科室分布环形图，取病例数前 8 的科室。
+    """科室分布环形图，取病例数前 8 的一级科室。
 
-    返回：[{'name': 科室, 'value': 病例数}, ...]
+    原始科室名写法混乱（骨科-脊柱外科 / 脊柱外科 / 骨1科(脊柱外科) 等），
+    这里先按 utils.department_norm 归一到一级科室再聚合，
+    同时保留亚专科明细，供前端 tooltip 展示。
+
+    返回：[{'name': 一级科室, 'value': 病例数,
+            'subs': [{'name': 亚专科, 'value': 病例数}, ...]}, ...]
     """
     rows = getSqlData(
         'SELECT department, COUNT(*) AS num FROM cases '
         'WHERE department IS NOT NULL AND department <> "" '
-        'GROUP BY department ORDER BY num DESC LIMIT 8'
+        'GROUP BY department'
     )
-    return [{'name': row[0], 'value': int(row[1])} for row in rows]
+
+    totals = Counter()
+    subs = defaultdict(Counter)
+    for dept, num in rows:
+        canonical, sub = normalize_department(dept)
+        totals[canonical] += int(num)
+        if sub:
+            subs[canonical][sub] += int(num)
+
+    return [
+        {
+            'name': canonical,
+            'value': num,
+            'subs': [{'name': s, 'value': n} for s, n in subs[canonical].most_common()],
+        }
+        for canonical, num in totals.most_common(8)
+    ]
 
 
 def getBodyData():

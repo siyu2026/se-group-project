@@ -526,7 +526,13 @@ function renderGender(data) {
 
 function renderDept(data) {
   initChart('deptChart').setOption({
-    tooltip: { trigger: 'item', formatter: '{b}: {c} 例 ({d}%)' },
+    tooltip: {
+      trigger: 'item',
+      formatter: p => {
+        const subs = (p.data.subs || []).map(s => `${s.name} ${s.value}`).join('、');
+        return `${p.name}: ${p.value} 例 (${p.percent}%)` + (subs ? `<br/>含 ${subs}` : '');
+      }
+    },
     color: COLORS,
     series: [{
       type: 'pie', radius: ['28%', '62%'], center: ['50%', '50%'], roseType: 'radius',
@@ -584,6 +590,8 @@ async function loadTable() {
       const o = { id: res.data.ids[i] };
       ['type', 'gender', 'age', 'time', 'content', 'docName', 'docHospital', 'department', 'detailUrl',
        'height', 'weight', 'illDuration', 'allergy'].forEach((k, idx) => { o[k] = row[idx]; });
+      // 行末附带「标准科室」（后端归一化结果），用于与大屏科室分布口径对齐
+      o.deptCanonical = row[13] || o.department;
       return o;
     });
     filtered = allCases;
@@ -604,7 +612,7 @@ async function loadTable() {
 function renderTable() {
   const keyword = document.getElementById('searchInput').value.trim();
   filtered = keyword
-    ? allCases.filter(c => ['type', 'docHospital', 'department', 'content', 'docName']
+    ? allCases.filter(c => ['type', 'docHospital', 'department', 'deptCanonical', 'content', 'docName']
         .some(k => String(c[k] || '').includes(keyword)))
     : allCases;
 
@@ -618,7 +626,8 @@ function renderTable() {
       <td>${c.id}</td><td>${c.type || ''}</td><td>${c.gender || ''}</td><td>${c.age || '—'}</td>
       <td>${c.time || ''}</td>
       <td class="content" title="${escapeAttr(c.content)}">${escapeHtml(c.content || '')}</td>
-      <td>${c.docName || ''}</td><td>${c.docHospital || ''}</td><td>${c.department || ''}</td>
+      <td>${c.docName || ''}</td><td>${c.docHospital || ''}</td>
+      <td>${c.department || ''}${c.deptCanonical && c.deptCanonical !== c.department ? `<span style="color:#64748b"> ·${escapeHtml(c.deptCanonical)}</span>` : ''}</td>
       <td>${c.detailUrl ? `<a href="${escapeAttr(c.detailUrl)}" target="_blank" rel="noopener">查看</a>` : '-'}</td>
     </tr>`).join('') :
     `<tr><td colspan="10" class="empty">${allCases.length ? '无匹配记录，请更换关键词' : '暂无病例数据'}</td></tr>`;
