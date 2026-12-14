@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 import jieba
 
 from utils.getPublicData import getSqlData, safe_float, safe_int
+from utils.department_norm import normalize_department
 
 # cases 表业务字段顺序，与 app.py 中的 TEMPLATE_COLUMNS 保持一致（不含自增 id）
 CASE_COLUMNS = (
@@ -32,6 +33,24 @@ def getAllCasesData():
     department, detailUrl, height, weight, illDuration, allergy)
     """
     return getSqlData('SELECT {} FROM cases ORDER BY id ASC'.format(CASE_COLUMNS))
+
+
+def getAllCasesWithDeptCanonical():
+    """返回全部病例，并在每行末尾追加一个「标准一级科室」字段。
+
+    行结构（共 15 列）：
+      (id, type, gender, age, time, content, docName, docHospital,
+       department, detailUrl, height, weight, illDuration, allergy, deptCanonical)
+
+    其中 deptCanonical 由 department 经 normalize_department 归一得到，
+    只做读时计算，不修改数据库原始值。供 /tableData 明细接口复用，
+    使前端搜索「原始科室」与「标准科室」时口径与大屏一致。
+    """
+    result = []
+    for row in getAllCasesData():
+        canonical, _ = normalize_department(row[8])
+        result.append(tuple(row) + (canonical,))
+    return result
 
 
 def getPieData():
@@ -97,12 +116,18 @@ def getFoundData():
     )
     max_type, max_num = (top_type[0][0], int(top_type[0][1])) if top_type else ('暂无数据', 0)
 
-    top_dep = getSqlData(
+    # 最忙科室改用标准科室口径，与科室分布图 / 明细搜索保持一致
+    dep_rows = getSqlData(
         'SELECT department, COUNT(*) AS num FROM cases '
         'WHERE department IS NOT NULL AND department <> "" '
-        'GROUP BY department ORDER BY num DESC LIMIT 1'
+        'GROUP BY department'
     )
-    max_dep = top_dep[0][0] if top_dep else '暂无数据'
+    dep_counter = Counter()
+    for raw_dep, num in dep_rows:
+        parent, _ = normalize_department(raw_dep)
+        if parent:
+            dep_counter[parent] += int(num)
+    max_dep = dep_counter.most_common(1)[0][0] if dep_counter else '暂无数据'
 
     top_hos = getSqlData(
         'SELECT docHospital, COUNT(*) AS num FROM cases '
@@ -155,16 +180,38 @@ def getGenderData():
 
 
 def getCircleData():
-    """科室分布环形图，取病例数前 8 的科室。
+    """科室分布环形图，按标准一级科室聚合，取病例数前 8 的科室。
 
-    返回：[{'name': 科室, 'value': 病例数}, ...]
+    原始写法经 normalize_department 归一后再聚合，确保与明细搜索口径一致
+    （例如「骨科 / 脊柱外科 / 骨1科(脊柱外科)」全部计入「骨科」）。
+
+    返回：[{'name': 一级科室, 'value': 病例数, 'subs': [{'name': 亚专科, 'value': 例数}, ...]}, ...]
+      subs 按病例数降序，仅列出有明确亚专科的记录；兼容旧的 name/value 字段。
     """
     rows = getSqlData(
         'SELECT department, COUNT(*) AS num FROM cases '
         'WHERE department IS NOT NULL AND department <> "" '
-        'GROUP BY department ORDER BY num DESC LIMIT 8'
+        'GROUP BY department'
     )
-    return [{'name': row[0], 'value': int(row[1])} for row in rows]
+    totals = Counter()
+    subs = defaultdict(Counter)
+    for raw_dep, num in rows:
+        parent, sub = normalize_department(raw_dep)
+        if not parent:
+            continue
+        count = int(num)
+        totals[parent] += count
+        if sub:
+            subs[parent][sub] += count
+
+    result = []
+    for name, total in totals.most_common(8):
+        sub_list = [
+            {'name': sub_name, 'value': value}
+            for sub_name, value in subs[name].most_common()
+        ]
+        result.append({'name': name, 'value': total, 'subs': sub_list})
+    return result
 
 
 def getBodyData():

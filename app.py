@@ -502,8 +502,10 @@ def submitModel():
 
 @app.route('/tableData', methods=['GET', 'POST'])
 def tableData():
-    tableDataList = getAllCasesData()
-    # 按照原有逻辑，去掉 id，只保留业务字段供表格展示
+    # 使用带标准科室的查询：每行末尾追加 deptCanonical（一级科室），
+    # 供前端同时按原始科室与标准科室搜索，与大屏统计保持同一口径。
+    tableDataList = getAllCasesWithDeptCanonical()
+    # 按照原有逻辑，去掉 id，只保留业务字段 + 末尾的标准科室字段
     resultData = [x[1:] for x in tableDataList]
     # 同时单独返回每条记录的 id，供前端作为真实序号使用
     ids = [x[0] for x in tableDataList]
@@ -2331,6 +2333,8 @@ def reload_prediction_on_new_data(result):
 
 # 定时采集周期（分钟），可用环境变量覆盖
 SCHEDULE_INTERVAL_MINUTES = int(os.getenv('CRAWL_INTERVAL_MINUTES', '30'))
+# 启动即采集一轮：默认开启，服务重启后立刻留痕；设 CRAWL_RUN_ON_START=0 可关闭
+CRAWL_RUN_ON_START = os.getenv('CRAWL_RUN_ON_START', '1').strip().lower() not in ('0', 'false', 'no', 'off')
 
 # 注册观察者：service 层不依赖 Flask，通过回调挂入 WebSocket 广播与索引重建
 scheduler_service.add_listener(broadcast_crawl_result)
@@ -2338,7 +2342,11 @@ scheduler_service.add_listener(reload_prediction_on_new_data)
 
 # 启动定时调度：每 SCHEDULE_INTERVAL_MINUTES 分钟对所有启用的数据源采集一轮。
 # 手动触发接口 /data/sources/<code>/run 与该定时任务共用 execute_crawl_with_status。
-scheduler_service.start(execute_crawl_with_status, interval_minutes=SCHEDULE_INTERVAL_MINUTES)
+# run_immediately=True 时首轮在独立守护线程里立刻执行（不阻塞 Flask 启动），
+# 复用同一套「采集→建版本快照」逻辑，因此重启后会马上产生一条版本记录。
+scheduler_service.start(execute_crawl_with_status,
+                        interval_minutes=SCHEDULE_INTERVAL_MINUTES,
+                        run_immediately=CRAWL_RUN_ON_START)
 
 
 if __name__ == '__main__':
