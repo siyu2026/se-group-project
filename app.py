@@ -502,7 +502,9 @@ def submitModel():
 
 @app.route('/tableData', methods=['GET', 'POST'])
 def tableData():
-    tableDataList = getAllCasesData()
+    # 多返回一个「标准科室」字段（行末），供前端按一级科室搜索，
+    # 避免“骨科”只能搜到 95 条、而大屏显示 169 条的口径不一致。
+    tableDataList = getAllCasesWithDeptCanonical()
     # 按照原有逻辑，去掉 id，只保留业务字段供表格展示
     resultData = [x[1:] for x in tableDataList]
     # 同时单独返回每条记录的 id，供前端作为真实序号使用
