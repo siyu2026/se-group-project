@@ -40,6 +40,40 @@
   }
   .meta { font-size: 12px; color: var(--muted); display: flex; gap: 18px; align-items: center; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block; margin-right: 6px; }
+
+  /* ---------- 主导航栏 ---------- */
+  .main-nav {
+    display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 6px; margin-bottom: 16px;
+  }
+  .main-nav .nav-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 9px 16px; border-radius: 7px; font-size: 13px;
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    cursor: pointer; transition: all .2s; white-space: nowrap;
+  }
+  .main-nav .nav-btn:hover { color: var(--text); background: rgba(56, 189, 248, .10); }
+  .main-nav .nav-btn.active {
+    color: #fff; border-color: rgba(56, 189, 248, .45);
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    box-shadow: 0 2px 12px rgba(14, 165, 233, .28);
+  }
+  .main-nav .nav-btn .ico { font-size: 15px; line-height: 1; }
+  .nav-spacer { flex: 1; }
+  .nav-hint { font-size: 11px; color: var(--muted); padding-right: 10px; }
+
+  /* ---------- 视图切换 ---------- */
+  .view { display: none; }
+  .view.active { display: block; animation: viewIn .25s ease; }
+  @keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .view-head { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 14px; }
+  .view-head h2 {
+    font-size: 17px; font-weight: 600; color: #bae6fd; letter-spacing: 1px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .view-head h2::before { content: ""; width: 4px; height: 16px; background: var(--accent); border-radius: 2px; }
+  .view-head .desc { font-size: 12px; color: var(--muted); }
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
   .kpi {
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
@@ -94,6 +128,7 @@
   th { position: sticky; top: 0; background: rgba(9, 24, 48, 0.98); color: #7dd3fc; font-weight: 600; }
   tbody tr:hover { background: rgba(34, 211, 238, 0.06); }
   td.content { white-space: normal; min-width: 320px; color: #cbd5e1; }
+  .dept-canonical { font-size: 11px; color: #64748b; margin-top: 2px; white-space: nowrap; }
   a { color: #67e8f9; text-decoration: none; }
   .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; font-size: 12px; color: var(--muted); }
   .loading { color: var(--muted); font-size: 12px; }
@@ -185,8 +220,22 @@
   </div>
 </header>
 
+<nav class="main-nav" id="mainNav">
+  <button class="nav-btn active" data-view="dashboard"><span class="ico">📊</span>数据大屏</button>
+  <button class="nav-btn" data-view="cases"><span class="ico">📋</span>病例明细</button>
+  <button class="nav-btn" data-view="predict"><span class="ico">🔮</span>疾病预测</button>
+  <button class="nav-btn" data-view="ai"><span class="ico">🤖</span>AI 助手</button>
+  <button class="nav-btn" data-view="maintain"><span class="ico">🛠️</span>数据维护</button>
+  <button class="nav-btn" data-view="versions"><span class="ico">🕐</span>版本管理</button>
+  <button class="nav-btn" data-view="reports"><span class="ico">📄</span>报告管理</button>
+  <span class="nav-spacer"></span>
+  <span class="nav-hint" id="navHint">当前：数据大屏</span>
+</nav>
+
 <div class="page-alert" id="pageAlert"></div>
 
+<!-- ============ 视图 1：数据大屏（主页） ============ -->
+<section class="view active" id="view-dashboard">
 <section class="kpis">
   <div class="kpi"><div class="label">病例总数</div><div class="value" id="kpiTotal">--</div></div>
   <div class="kpi"><div class="label">覆盖疾病类型</div><div class="value" id="kpiDisease">--</div></div>
@@ -203,16 +252,29 @@
   <div class="panel"><h2>病情描述词云</h2><div class="chart" id="wordChart"></div></div>
   <div class="panel"><h2>各年龄段平均身高 / 体重</h2><div class="chart" id="bodyChart"></div></div>
 
-  <div class="panel"><h2>疾病预测</h2>
-    <div class="pred-form">
-      <textarea id="predInput" rows="4" placeholder="请输入症状描述，例如：最近血压偏高，早上起床头晕，是否需要调整降压药"></textarea>
-      <button id="predBtn">开始预测</button>
-    </div>
-    <div class="pred-result" id="predResult">输入症状后点击预测，结果基于库中相似病例。</div>
+  <div class="panel"><h2>最忙科室 / 医院</h2>
+    <div class="pred-result" id="foundBox" style="max-height:none">加载中...</div>
   </div>
+</section>
+</section><!-- /view-dashboard -->
 
-  <div class="panel"><h2>AI 医疗助手</h2>
-    <div class="chat-box">
+<!-- ============ 视图 3：疾病预测 ============ -->
+<section class="view" id="view-predict">
+  <div class="view-head"><h2>疾病预测</h2><span class="desc">基于库中相似病例，输入症状描述获得辅助参考结果</span></div>
+  <div class="panel" style="max-width:820px;min-height:440px">
+    <div class="pred-form">
+      <textarea id="predInput" rows="7" placeholder="请输入症状描述，例如：最近血压偏高，早上起床头晕，是否需要调整降压药"></textarea>
+      <button id="predBtn" style="align-self:flex-start">开始预测</button>
+    </div>
+    <div class="pred-result" id="predResult" style="max-height:520px">输入症状后点击预测，结果基于库中相似病例。</div>
+  </div>
+</section>
+
+<!-- ============ 视图 4：AI 医疗助手 ============ -->
+<section class="view" id="view-ai">
+  <div class="view-head"><h2>AI 医疗助手</h2><span class="desc">在线智能问答 · 多轮对话（需启动 websocket_chat.py）</span></div>
+  <div class="panel" style="max-width:980px">
+    <div class="chat-box" style="height:560px">
       <div class="chat-toolbar">
         <span class="status-line"><span class="status-dot" id="chatDot"></span><span id="chatStatus">正在连接…</span></span>
         <button class="ghost" id="chatClear" title="清除当前连接内的对话上下文">清除上下文</button>
@@ -225,15 +287,14 @@
       <div class="chat-hint">回答由外部 AI 生成，仅供参考，不能替代医生诊断；如遇胸痛、呼吸困难、意识不清等紧急情况，请立即就医或拨打 120。</div>
     </div>
   </div>
-
-  <div class="panel"><h2>最忙科室 / 医院</h2>
-    <div class="pred-result" id="foundBox" style="max-height:none">加载中...</div>
-  </div>
 </section>
 
-<section class="grid" style="margin-top:14px">
+<!-- ============ 视图 2：病例明细 ============ -->
+<section class="view" id="view-cases">
+  <div class="view-head"><h2>病例明细</h2><span class="desc">支持按疾病 / 医院 / 科室 / 症状关键词检索，分页浏览</span></div>
+<section class="grid">
   <div class="panel full">
-    <h2>病例明细</h2>
+    <h2>病例列表</h2>
     <div class="table-tools">
       <input id="searchInput" placeholder="搜索疾病 / 医院 / 科室 / 症状关键词" style="max-width:340px">
       <span class="loading" id="tableInfo"></span>
@@ -255,17 +316,13 @@
       <button class="ghost" id="nextPage">下一页</button>
     </div>
   </div>
-</section>
+</section><!-- /grid -->
+</section><!-- /view-cases -->
 
-<!-- ============ 管理中心（B：数据维护 + 报告） ============ -->
-<section class="admin">
-  <div class="tabs">
-    <button class="tab-btn active" data-tab="dm">数据维护</button>
-    <button class="tab-btn" data-tab="rp">报告管理</button>
-  </div>
-
-  <!-- 数据维护 -->
-  <div class="tab-pane active" id="pane-dm">
+<!-- ============ 视图 5：数据维护 ============ -->
+<section class="view" id="view-maintain">
+  <div class="view-head"><h2>数据维护</h2><span class="desc">数据导入导出与数据源采集管理</span></div>
+  <div class="admin">
     <div class="admin-grid">
       <div class="panel">
         <h3>数据导出</h3>
@@ -295,17 +352,27 @@
         <tbody id="srcBody"><tr><td colspan="8" class="empty">加载中…</td></tr></tbody>
       </table></div>
     </div>
-    <div class="panel" style="margin-top:12px">
-      <h3>版本管理 <span style="font-size:11px;color:#94a3b8">（回滚会清空当前病例并恢复快照，操作不可撤销）</span></h3>
+  </div>
+</section>
+
+<!-- ============ 视图 6：版本管理 ============ -->
+<section class="view" id="view-versions">
+  <div class="view-head"><h2>版本管理</h2><span class="desc">查看历史快照，必要时回滚到指定版本</span></div>
+  <div class="admin">
+    <div class="panel">
+      <h3>版本列表 <span style="font-size:11px;color:#94a3b8">（回滚会清空当前病例并恢复快照，操作不可撤销）</span></h3>
       <div class="table-wrap"><table>
         <thead><tr><th>版本</th><th>操作人</th><th>时间</th><th>描述</th><th>记录数</th><th>增量</th><th>操作</th></tr></thead>
         <tbody id="verBody"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
       </table></div>
     </div>
   </div>
+</section>
 
-  <!-- 报告管理 -->
-  <div class="tab-pane" id="pane-rp">
+<!-- ============ 视图 7：报告管理 ============ -->
+<section class="view" id="view-reports">
+  <div class="view-head"><h2>报告管理</h2><span class="desc">配置报告模板，按筛选条件生成并导出报告</span></div>
+  <div class="admin">
     <div class="admin-grid">
       <div class="panel">
         <h3>报告模板</h3>
@@ -526,7 +593,21 @@ function renderGender(data) {
 
 function renderDept(data) {
   initChart('deptChart').setOption({
-    tooltip: { trigger: 'item', formatter: '{b}: {c} 例 ({d}%)' },
+    tooltip: {
+      trigger: 'item',
+      confine: true,
+      formatter: p => {
+        const subs = (p.data && p.data.subs) || [];
+        let html = `<b>${escapeHtml(p.name)}</b>：${p.value} 例 (${p.percent}%)`;
+        if (subs.length) {
+          html += '<div style="margin-top:6px;font-size:11px;color:#93c5fd">亚专科构成：</div>';
+          html += subs.map(s =>
+            `<div style="font-size:11px;color:#cbd5e1">· ${escapeHtml(s.name)} ${s.value} 例</div>`
+          ).join('');
+        }
+        return html;
+      }
+    },
     color: COLORS,
     series: [{
       type: 'pie', radius: ['28%', '62%'], center: ['50%', '50%'], roseType: 'radius',
@@ -583,7 +664,7 @@ async function loadTable() {
     allCases = res.data.resultData.map((row, i) => {
       const o = { id: res.data.ids[i] };
       ['type', 'gender', 'age', 'time', 'content', 'docName', 'docHospital', 'department', 'detailUrl',
-       'height', 'weight', 'illDuration', 'allergy'].forEach((k, idx) => { o[k] = row[idx]; });
+       'height', 'weight', 'illDuration', 'allergy', 'deptCanonical'].forEach((k, idx) => { o[k] = row[idx]; });
       return o;
     });
     filtered = allCases;
@@ -603,8 +684,12 @@ async function loadTable() {
 
 function renderTable() {
   const keyword = document.getElementById('searchInput').value.trim();
+  // 科室同时匹配「原始写法」与「标准科室」，与大屏分布图同一口径：
+  // 搜「骨科」能命中 脊柱外科/骨1科(脊柱外科) 等归一后的记录，
+  // 搜「脊柱外科」仍能按原始写法找到亚专科记录。
+  const searchFields = ['type', 'docHospital', 'department', 'deptCanonical', 'content', 'docName'];
   filtered = keyword
-    ? allCases.filter(c => ['type', 'docHospital', 'department', 'content', 'docName']
+    ? allCases.filter(c => searchFields
         .some(k => String(c[k] || '').includes(keyword)))
     : allCases;
 
@@ -618,7 +703,7 @@ function renderTable() {
       <td>${c.id}</td><td>${c.type || ''}</td><td>${c.gender || ''}</td><td>${c.age || '—'}</td>
       <td>${c.time || ''}</td>
       <td class="content" title="${escapeAttr(c.content)}">${escapeHtml(c.content || '')}</td>
-      <td>${c.docName || ''}</td><td>${c.docHospital || ''}</td><td>${c.department || ''}</td>
+      <td>${c.docName || ''}</td><td>${c.docHospital || ''}</td><td>${deptCell(c)}</td>
       <td>${c.detailUrl ? `<a href="${escapeAttr(c.detailUrl)}" target="_blank" rel="noopener">查看</a>` : '-'}</td>
     </tr>`).join('') :
     `<tr><td colspan="10" class="empty">${allCases.length ? '无匹配记录，请更换关键词' : '暂无病例数据'}</td></tr>`;
@@ -635,6 +720,14 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 function escapeAttr(text) { return escapeHtml(text || ''); }
+
+// 科室单元格：原始写法为主，标准科室与原始不同时以灰字小字标注，便于溯源。
+function deptCell(c) {
+  const raw = escapeHtml(c.department || '');
+  const canonical = c.deptCanonical || '';
+  if (!canonical || canonical === (c.department || '')) return raw;
+  return `${raw}<div class="dept-canonical">标准：${escapeHtml(canonical)}</div>`;
+}
 
 /* ---------------- 疾病预测 ---------------- */
 async function doPredict() {
@@ -810,6 +903,24 @@ function initRealtime() {
   });
 }
 
+/* ---------------- 主导航切换 ---------------- */
+const VIEW_LABELS = {
+  dashboard: '数据大屏', cases: '病例明细', predict: '疾病预测',
+  ai: 'AI 助手', maintain: '数据维护', versions: '版本管理', reports: '报告管理'
+};
+function switchView(name) {
+  document.querySelectorAll('#mainNav .nav-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.view === name));
+  document.querySelectorAll('.view').forEach(v =>
+    v.classList.toggle('active', v.id === 'view-' + name));
+  const hint = document.getElementById('navHint');
+  if (hint) hint.textContent = '当前：' + (VIEW_LABELS[name] || name);
+  // 图表容器从隐藏切回可见后需要重新计算尺寸
+  if (name === 'dashboard') setTimeout(resizeAll, 40);
+}
+document.querySelectorAll('#mainNav .nav-btn').forEach(b =>
+  b.addEventListener('click', () => switchView(b.dataset.view)));
+
 /* ---------------- 事件绑定 ---------------- */
 const refreshBtn = document.getElementById('refreshBtn');
 refreshBtn.addEventListener('click', async () => {
@@ -851,12 +962,7 @@ function toast(msg, type) {
   setTimeout(() => el.remove(), 3800);
 }
 
-document.querySelectorAll('.admin .tab-btn').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.admin .tab-btn').forEach(x => x.classList.remove('active'));
-  document.querySelectorAll('.admin .tab-pane').forEach(x => x.classList.remove('active'));
-  b.classList.add('active');
-  document.getElementById('pane-' + b.dataset.tab).classList.add('active');
-}));
+/* 原「数据维护/报告管理」内嵌标签页已升级为顶部导航栏，见 switchView() */
 
 async function _get(url) {
   try { const r = await fetch(url); return await r.json(); }
@@ -869,6 +975,13 @@ async function _post(url, body) {
   } catch (e) { toast('网络错误：' + e.message, 'err'); return null; }
 }
 function _fmt(v) { return (v === null || v === undefined || v === '') ? '—' : v; }
+// 生成可安全嵌入 onclick="..." 属性的 JS 字符串字面量。
+// 模板 id 是字符串（如 tpl-stat-month），不加引号会被当成未定义变量导致 ReferenceError。
+function _js(v) {
+  return JSON.stringify(String(v == null ? '' : v))
+    .replace(/</g, '\\u003c')
+    .replace(/"/g, '&quot;');  // onclick 属性本身用双引号，内部引号须转实体
+}
 
 /* ---------- 数据维护 ---------- */
 async function loadSources() {
@@ -888,8 +1001,8 @@ async function loadSources() {
       <td>${_fmt(s.lastDelta)}</td>
       <td>${_fmt(s.totalRecords)}</td>
       <td>
-        <button class="btn ${s.enabled ? 'warn' : 'ghost'}" onclick="toggleSource('${s.code}', ${!s.enabled})">${s.enabled ? '停用' : '启用'}</button>
-        <button class="btn ghost" onclick="runSource('${s.code}')">同步</button>
+        <button class="btn ${s.enabled ? 'warn' : 'ghost'}" onclick="toggleSource(${_js(s.code)}, ${!s.enabled})">${s.enabled ? '停用' : '启用'}</button>
+        <button class="btn ghost" onclick="runSource(${_js(s.code)})">同步</button>
       </td>
     </tr>`;
   }).join('');
@@ -917,7 +1030,7 @@ async function loadVersions() {
     <td>${escapeHtml(v.desc || '—')}</td>
     <td>${_fmt(v.totalRecords)}</td>
     <td>${_fmt(v.deltaRecords)}</td>
-    <td><button class="btn danger" onclick="rollbackVersion(${v.id}, '${escapeHtml(v.name || v.version || ('v' + v.id))}')">回滚</button></td>
+    <td><button class="btn danger" onclick="rollbackVersion(${_js(v.id)}, ${_js(v.name || v.version || ('v' + v.id))})">回滚</button></td>
   </tr>`).join('');
 }
 async function rollbackVersion(id, name) {
@@ -969,9 +1082,9 @@ async function loadTemplates() {
       <td>${escapeHtml(t.version || '1.0')}</td>
       <td>${escapeHtml(t.updatedAt || '—')}</td>
       <td>
-        <button class="btn ghost" onclick="openTplById(${t.id})">编辑</button>
-        ${t.status !== 'published' ? `<button class="btn" onclick="publishTpl(${t.id})">发布</button>` : `<button class="btn warn" onclick="offlineTpl(${t.id})">下架</button>`}
-        <button class="btn danger" onclick="deleteTpl(${t.id}, '${escapeHtml(t.name)}')">删除</button>
+        <button class="btn ghost" onclick="openTplById(${_js(t.id)})">编辑</button>
+        ${t.status !== 'published' ? `<button class="btn" onclick="publishTpl(${_js(t.id)})">发布</button>` : `<button class="btn warn" onclick="offlineTpl(${_js(t.id)})">下架</button>`}
+        <button class="btn danger" onclick="deleteTpl(${_js(t.id)}, ${_js(t.name)})">删除</button>
       </td>
     </tr>`).join('');
   }
